@@ -74,7 +74,8 @@ export type ClientMessages = {
   get_store_music: Record<string, never>;
   add_music: { music: string };
   get_igloostore_items: Record<string, never>;
-  add_furniture: { furniture: string; amount: number };
+  /** PenguinOrigins sends a numeric id and no amount */
+  add_furniture: { furniture: string | number; amount?: number };
   update_music: { music: string };
   update_furniture: { furniture: IglooFurniturePlacement[] };
   update_furniture_auto: { furniture: IglooFurniturePlacement[] };
@@ -113,6 +114,10 @@ export type ClientMessages = {
   get_igloo_contest: Record<string, never>;
   send_mail: { recipient: number; postcardId: number };
   marry_request: { id: number };
+  /** PenguinOrigins-only packets. */
+  send_warp: { id: number };
+  add_party_coins: { coins: number };
+  get_community_board: Record<string, never>;
 };
 
 export type ServerMessages = {
@@ -154,6 +159,7 @@ export type ServerMessages = {
   send_message: {
     id: number;
     message: string;
+    filtered?: boolean;
   };
   send_emote: {
     id: number;
@@ -266,7 +272,8 @@ export type ServerMessages = {
   };
   get_igloos: {
     igloos: Array<{ id: number; username: string; likes: number }>;
-    myIglooLikes: number;
+    /** Absent on PenguinOrigins */
+    myIglooLikes?: number;
   };
   get_igloo_likes: {
     likes: number;
@@ -333,7 +340,8 @@ export type ServerMessages = {
     igloo: IglooStoreItem[];
     location: IglooStoreItem[];
   };
-  add_furniture: { furniture: string; coins: number; amount: number };
+  /** coins is the player's new total; PenguinOrigins omits amount */
+  add_furniture: { furniture: string | number; coins: number; amount?: number };
   update_music: { music: string };
   igloo_open_status: { status: number };
   igloo_bounds_status: { status: number };
@@ -434,6 +442,16 @@ export type ServerMessages = {
     created?: boolean | string;
   };
   marry_request: { id: number };
+  /** PenguinOrigins-only events. */
+  /** A player was moved to a warp point; id is the player */
+  send_warp: { id: number; x: number; y: number };
+  /** The session's party coin total, not the player's coins */
+  add_party_coins: { coins: number };
+  get_community_board: {
+    updateLogs: { date: string; logs: string[] }[];
+    communityEvents: unknown[];
+    eventsAttended: number;
+  };
 };
 
 /** CPPS.lol-only commands captured from its signed Socket.IO protocol. */
@@ -523,4 +541,16 @@ export type CpjourneyServerMessages = Pick<
   | "igloo_open_status"
   | "igloo_bounds_status"
   | "igloo_liked"
+>;
+
+/** PenguinOrigins-only commands captured from its Socket.IO protocol. */
+export type PenguinoriginsClientMessages = Pick<
+  ClientMessages,
+  "send_warp" | "add_party_coins" | "get_community_board"
+>;
+
+/** PenguinOrigins-only events captured from its Socket.IO protocol. */
+export type PenguinoriginsServerMessages = Pick<
+  ServerMessages,
+  "send_warp" | "add_party_coins" | "get_community_board"
 >;

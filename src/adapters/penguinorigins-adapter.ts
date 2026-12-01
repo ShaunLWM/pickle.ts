@@ -103,7 +103,9 @@ export class PenguinoriginsAdapter extends BaseAdapter {
           this.loginMessage = response.message ?? null;
           const message = response.message ?? "Login failed";
           const invalidCredentials =
-            /password|credential|incorrect|invalid login|not found/i.test(message);
+            /password|credential|incorrect|invalid login|not found/i.test(
+              message,
+            );
           fail(
             new ClientOperationError({
               category: invalidCredentials
@@ -522,6 +524,47 @@ export class PenguinoriginsAdapter extends BaseAdapter {
 
   override gameOver(coins: number): void {
     this.send("game_over", { coins });
+  }
+
+  override getIgloos(): void {
+    this.send("get_igloos", {});
+  }
+
+  /** PenguinOrigins buys one piece per request and sends a numeric id */
+  override buyFurniture(furniture: string, amount: number): void {
+    if (amount !== 1) {
+      throw this.unsupportedOperation(
+        "buyFurniture with an amount other than 1",
+      );
+    }
+    this.send("add_furniture", { furniture: Number(furniture) });
+  }
+
+  /** The editor sends placements without depth or slot */
+  override updateIglooFurniture(
+    furniture: Parameters<BaseAdapter["updateIglooFurniture"]>[0],
+  ): void {
+    this.send("update_furniture", {
+      furniture: furniture.map(({ furnitureId, x, y, rotation, frame }) => ({
+        furnitureId,
+        x,
+        y,
+        rotation,
+        frame,
+      })),
+    });
+  }
+
+  sendWarp(id: number): void {
+    this.send("send_warp", { id });
+  }
+
+  addPartyCoins(coins: number): void {
+    this.send("add_party_coins", { coins });
+  }
+
+  getCommunityBoard(): void {
+    this.send("get_community_board", {});
   }
 
   protected createSocket(path: string): Socket {

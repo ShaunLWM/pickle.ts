@@ -9,6 +9,7 @@ import type { ConnectionProfileInput } from "./connection-profile.js";
 import { ClientOperationError } from "./errors.js";
 import { CardJitsu } from "./games/card-jitsu.js";
 import { Cppslol } from "./games/cpps-lol.js";
+import { Penguinorigins } from "./games/penguinorigins.js";
 import {
   type ClientDisconnectInfo,
   type ClientOperationOptions,
@@ -127,6 +128,9 @@ const KNOWN_ACTIONS = new Set<string>([
   "igloo_contest",
   "igloo_likes",
   "marry_request",
+  "send_warp",
+  "add_party_coins",
+  "get_community_board",
 ]);
 
 type ServerMessageHandler<K extends keyof ServerMessages> = (
@@ -155,6 +159,7 @@ export class Client extends EventEmitter {
   private log: LogFn | null = null;
   private _cardJitsu: CardJitsu | null = null;
   private _cppslol: Cppslol | null = null;
+  private _penguinorigins: Penguinorigins | null = null;
   private intentionalDisconnect = false;
   private disconnectNotified = false;
   private connectionFailure: ClientOperationError | null = null;
@@ -181,6 +186,15 @@ export class Client extends EventEmitter {
     if (!this._cppslol)
       this._cppslol = new Cppslol(this.adapter, this.request.bind(this));
     return this._cppslol;
+  }
+
+  get penguinorigins(): Penguinorigins {
+    if (!this._penguinorigins)
+      this._penguinorigins = new Penguinorigins(
+        this.adapter,
+        this.request.bind(this),
+      );
+    return this._penguinorigins;
   }
 
   constructor(server: AdapterName, options?: ClientOptions) {
@@ -1033,7 +1047,8 @@ export class Client extends EventEmitter {
       () => this.adapter.buyFurniture(furniture, amount),
       options,
       (response) =>
-        response.furniture === furniture && response.amount === amount,
+        String(response.furniture) === furniture &&
+        (response.amount ?? 1) === amount,
     );
   }
   updateIglooMusic(
@@ -1233,6 +1248,15 @@ export class Client extends EventEmitter {
         }
         break;
       }
+      case "send_warp": {
+        const user = this.users.get(args.id as number);
+        if (user) {
+          user.x = args.x as number;
+          user.y = args.y as number;
+          user.frame = 1;
+        }
+        break;
+      }
       case "send_frame": {
         const id = args.id as number;
         const user = this.users.get(id);
@@ -1376,9 +1400,14 @@ export class Client extends EventEmitter {
       case "adopt_puffle":
       case "buy_puffle_item":
       case "game_over": {
-        // These captured coin values are CPJourney totals. Do not impose that
+        // These captured coin values are CPJourney totals, and PenguinOrigins
+        // totals for furniture and game_over. Do not impose that
         // interpretation on adapters that reuse an action name differently.
-        if (this.adapter.id !== "CPJourney") break;
+        const coinTotal =
+          this.adapter.id === "CPJourney" ||
+          (this.adapter.id === "PenguinOrigins" &&
+            (action === "add_furniture" || action === "game_over"));
+        if (!coinTotal) break;
         const coins = args.coins;
         if (this.player && typeof coins === "number") {
           this.player.coins = coins;

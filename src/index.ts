@@ -14,6 +14,7 @@ export {
 } from "./errors.js";
 export { CardJitsu } from "./games/card-jitsu.js";
 export { Cppslol } from "./games/cpps-lol.js";
+export { Penguinorigins } from "./games/penguinorigins.js";
 export {
   type ClientConnectionTimeouts,
   type ClientDisconnectInfo,
@@ -36,6 +37,8 @@ export type {
   CpjourneyServerMessages,
   CppslolClientMessages,
   CppslolServerMessages,
+  PenguinoriginsClientMessages,
+  PenguinoriginsServerMessages,
   ServerMessages,
 } from "./types/message-types.js";
 export type {

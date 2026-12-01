@@ -233,9 +233,11 @@ All events are fully typed via `ServerMessages`.
 
 `ServerMessages` remains the compatibility aggregate. Server-specific wire
 contracts are also exported separately as `CpjourneyClientMessages`,
-`CpjourneyServerMessages`, `CppslolClientMessages`, and
-`CppslolServerMessages`. CPPS.lol-only operations are available through
-`client.cppslol`; unsupported methods throw or reject with a non-retryable
+`CpjourneyServerMessages`, `CppslolClientMessages`, `CppslolServerMessages`,
+`PenguinoriginsClientMessages`, and `PenguinoriginsServerMessages`.
+CPPS.lol-only operations are available through `client.cppslol`, and
+PenguinOrigins-only operations (`warp`, `addPartyCoins`, `getCommunityBoard`)
+through `client.penguinorigins`; unsupported methods throw or reject with a non-retryable
 `ClientOperationError` whose category is `unsupported_operation`. Shared
 actions should be normalized by each adapter rather than assuming identical
 wire payloads.

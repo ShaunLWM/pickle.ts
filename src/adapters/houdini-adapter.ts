@@ -338,9 +338,18 @@ export abstract class HoudiniAdapter extends BaseAdapter {
   ): Promise<Socket> {
     this.reportLifecycle(options, "transport_connecting");
     const url = await this.resolveGameUrl(serverName);
+    if (options?.signal?.aborted) {
+      throw new ClientOperationError({
+        category: "aborted",
+        phase: "transport_connecting",
+        retryable: true,
+        message: "Game connection cancelled",
+      });
+    }
     const joinLanguage = this.joinLanguageFor(serverName);
     const timeouts = this.connectionTimeouts(options);
 
+    this.ws?.close();
     const ws = this.createSocket(url);
     this.ws = ws;
 
@@ -363,7 +372,7 @@ export abstract class HoudiniAdapter extends BaseAdapter {
         settled = true;
         cleanup();
         ws.close();
-        this.ws = null;
+        if (this.ws === ws) this.ws = null;
         reject(error);
       };
 
@@ -563,7 +572,7 @@ export abstract class HoudiniAdapter extends BaseAdapter {
     });
 
     // Return a fake Socket to satisfy the type - the Client never uses it directly
-    return this.ws as unknown as Socket;
+    return ws as unknown as Socket;
   }
 
   send(action: string, args: Record<string, unknown>): void {

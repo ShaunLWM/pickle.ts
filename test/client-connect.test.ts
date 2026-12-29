@@ -393,4 +393,23 @@ describe("Client.connect", () => {
     expect(adapter.disconnectCalls).toBe(1);
     expect(client.connected).toBe(false);
   });
+
+  it("cancels connect() on disconnect() even when the adapter ignores the signal", async () => {
+    const client = new Client("CPJourney");
+    const adapter = new ImmediateAdapter();
+    installAdapter(client, adapter);
+    await client.login({ username: "Test Bot", password: "safe" });
+    const phases: string[] = [];
+
+    const pending = client.connect("Blizzard", {
+      onLifecycleUpdate: ({ phase }) => phases.push(phase),
+    });
+    client.disconnect();
+
+    await expect(pending).rejects.toMatchObject({ category: "aborted" });
+    expect(client.connected).toBe(false);
+    expect(adapter.disconnectCalls).toBe(1);
+    expect(phases).not.toContain("awaiting_initial_state");
+    expect(phases).not.toContain("ready");
+  });
 });

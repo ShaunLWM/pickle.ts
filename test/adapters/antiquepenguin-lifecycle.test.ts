@@ -1,76 +1,11 @@
-import type { AddressInfo } from "node:net";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type WebSocket, WebSocketServer } from "ws";
-import { AntiquepenguinAdapter } from "../../src/adapters/antiquepenguin-adapter.js";
+import { describe, expect, it } from "vitest";
+import {
+  env,
+  TestAntiquepenguinAdapter,
+  useFakeHoudiniWs,
+} from "../helpers/fake-houdini-ws.js";
 
-const PLAYER = "101|testbot|0|2|413|0|0|0|0|0|0|0|0|0|1|300|250|1|1|30";
-
-type Received = { path: string; frames: string[] };
-
-let server: WebSocketServer;
-let localHost = "";
-const connections: Received[] = [];
-
-class TestAntiquepenguinAdapter extends AntiquepenguinAdapter {
-  protected override readonly loginUrl: string = `${localHost}/login/`;
-
-  protected override async resolveGameUrl(serverName: string): Promise<string> {
-    await super.resolveGameUrl(serverName);
-    return `${localHost}/play/`;
-  }
-}
-
-/** Minimal Houdini server that, like Antique Penguin, rejects any verChk other than 153. */
-function handle(socket: WebSocket, path: string): void {
-  const rec: Received = { path, frames: [] };
-  connections.push(rec);
-  const send = (s: string) => socket.send(`${s}\0`);
-  socket.on("message", (data) => {
-    const frame = data.toString().replace(/\0$/, "");
-    rec.frames.push(frame);
-    switch (true) {
-      case frame.includes('action="verChk"'):
-        send(
-          frame.includes('v="153"')
-            ? '<msg t="sys"><body action="apiOK" r="0" /></msg>'
-            : '<msg t="sys"><body action="apiKO" r="0" /></msg>',
-        );
-        break;
-      case frame.includes('action="rndK"'):
-        send(
-          '<msg t="sys"><body action="rndK" r="-1"><k>houdini</k></body></msg>',
-        );
-        break;
-      case frame.includes('action="login"') && path === "/login/":
-        send("%xt%l%-1%101%safekey%%100,3%");
-        break;
-      case frame.includes('action="login"'):
-        send("%xt%l%-1%%");
-        break;
-      case frame.includes("%j#js%"):
-        send(
-          [
-            "%xt%js%-1%0%0%0%0%",
-            `%xt%lp%-1%${PLAYER}%500%0%1440%1700000000%30%0%2%None%7%`,
-            `%xt%jr%100%100%${PLAYER}%`,
-          ].join("\0"),
-        );
-        break;
-    }
-  });
-}
-
-beforeEach(async () => {
-  connections.length = 0;
-  server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
-  server.on("connection", (socket, req) => handle(socket, req.url ?? ""));
-  await new Promise<void>((resolve) => server.once("listening", resolve));
-  localHost = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
-});
-
-afterEach(async () => {
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-});
+useFakeHoudiniWs({ requiredVersion: "153" });
 
 describe("AntiquePenguin adapter", () => {
   it("logs in with verChk 153, parses the bare login reply, and joins Blizzard", async () => {
@@ -94,7 +29,7 @@ describe("AntiquePenguin adapter", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     adapter.disconnect();
 
-    const [login, game] = connections;
+    const [login, game] = env.received;
     expect(login.path).toBe("/login/");
     expect(login.frames[0]).toContain('<ver v="153" />');
     expect(login.frames[2]).toContain("<nick><![CDATA[testbot]]></nick>");
@@ -132,7 +67,7 @@ describe("AntiquePenguin adapter", () => {
       timeouts: { authenticationMs: 1000 },
     });
     adapter.disconnect();
-    expect(connections[1].frames[3]).toBe("%xt%s%j#js%-1%101%safekey%pt%");
+    expect(env.received[1].frames[3]).toBe("%xt%s%j#js%-1%101%safekey%pt%");
   });
 
   it("rejects unknown server names without retry", async () => {

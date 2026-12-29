@@ -167,6 +167,10 @@ export class Client extends EventEmitter {
   private requestTails = new Map<keyof ServerMessages, Promise<void>>();
   private disconnectEpoch = 0;
   private lastDisconnectInfo: ClientDisconnectInfo | null = null;
+  /** Incremented per connect(); adapter callbacks from older sessions are ignored. */
+  private session = 0;
+  /** Cancels the in-flight connect() when disconnect() or a newer connect() runs. */
+  private connectAbort: AbortController | null = null;
 
   get loginMessage(): string | null {
     return this.adapter.loginMessage;
@@ -223,8 +227,20 @@ export class Client extends EventEmitter {
 
   async connect(serverName: string, options?: ConnectOptions): Promise<void> {
     if (!this.loginResult) throw new Error("Must call login() first");
+    if (this.connected || this.connectAbort) this.disconnect();
 
     this.log?.("[connect] joining", serverName);
+    const session = ++this.session;
+    const isCurrent = (): boolean => session === this.session;
+    const abort = new AbortController();
+    // A disconnect listener may have started another connect() re-entrantly.
+    this.connectAbort?.abort();
+    this.connectAbort = abort;
+    const forwardAbort = (): void => abort.abort(options?.signal?.reason);
+    if (options?.signal?.aborted) forwardAbort();
+    else
+      options?.signal?.addEventListener("abort", forwardAbort, { once: true });
+
     this.intentionalDisconnect = false;
     this.disconnectNotified = false;
     this.connectionFailure = null;
@@ -233,23 +249,31 @@ export class Client extends EventEmitter {
 
     const connectOptions: ConnectOptions = {
       ...options,
+      signal: abort.signal,
       onQueueUpdate: (update: QueueUpdate) => {
+        if (!isCurrent()) return;
         this.log?.("[queue]", `#${update.position}/${update.queueLength}`);
         this.emit("wait_queue_update", update);
         options?.onQueueUpdate?.(update);
       },
       onMessage: (message: AdapterMessage) => {
-        this.handleMessage(message);
+        if (isCurrent()) this.handleMessage(message);
       },
       onDisconnect: (reason) => {
-        this.handleAdapterDisconnect(reason);
+        if (isCurrent()) this.handleAdapterDisconnect(reason);
       },
     };
 
     try {
       await this.adapter.connect(serverName, this.loginResult, connectOptions);
+      this.throwIfCancelled(isCurrent(), abort.signal, "transport_connecting");
       this.reportLifecycle("awaiting_initial_state");
       await this.waitForInitialState(connectOptions);
+      this.throwIfCancelled(
+        isCurrent(),
+        abort.signal,
+        "awaiting_initial_state",
+      );
       this.connected = true;
       this.connectionFailure = null;
       this.reportLifecycle("ready");
@@ -265,6 +289,9 @@ export class Client extends EventEmitter {
                 cause instanceof Error ? cause.message : "Connection failed",
               cause,
             });
+      // A newer connect() owns the adapter and client state now.
+      if (!isCurrent()) throw error;
+      this.session++;
       this.intentionalDisconnect = false;
       this.adapter.disconnect();
       void this.adapter.closeProxy();
@@ -280,7 +307,28 @@ export class Client extends EventEmitter {
         this.reportLifecycle("disconnected");
       }
       throw error;
+    } finally {
+      options?.signal?.removeEventListener("abort", forwardAbort);
+      if (this.connectAbort === abort) this.connectAbort = null;
     }
+  }
+
+  /**
+   * Stops a connect() that disconnect() or a newer connect() cancelled, for
+   * adapters that finish their handshake without checking the signal.
+   */
+  private throwIfCancelled(
+    current: boolean,
+    signal: AbortSignal,
+    phase: "transport_connecting" | "awaiting_initial_state",
+  ): void {
+    if (current && !signal.aborted) return;
+    throw new ClientOperationError({
+      category: "aborted",
+      phase,
+      retryable: true,
+      message: "Connection cancelled",
+    });
   }
 
   private waitForInitialState(options: ConnectOptions): Promise<void> {
@@ -1131,6 +1179,9 @@ export class Client extends EventEmitter {
 
   disconnect(): void {
     this.log?.("[disconnect] closing connection");
+    this.session++;
+    this.connectAbort?.abort();
+    this.connectAbort = null;
     this.intentionalDisconnect = true;
     this.reportLifecycle("disconnecting");
     this.adapter.disconnect();

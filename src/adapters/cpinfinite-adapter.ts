@@ -1,5 +1,6 @@
 import { ClientOperationError } from "../errors.js";
-import { CpzeroAdapter } from "./cpzero-adapter.js";
+import { HoudiniAdapter } from "./houdini-adapter.js";
+import { fetchServersXml, type ServersXmlEntry } from "./houdini-servers.js";
 
 const HOST = "wss://server.cpinfinite.com";
 const SERVERS_XML_URL = "https://play.cpinfinite.com/servers.xml";
@@ -17,10 +18,15 @@ const GAME_PATH_BY_PORT: Readonly<Record<number, string>> = {
 };
 
 /** Club Penguin Infinite: Houdini/AS2 over Ruffle WebSockets, same protocol as CPZero. */
-export class CpinfiniteAdapter extends CpzeroAdapter {
-  override readonly id: string = "CPInfinite";
+export class CpinfiniteAdapter extends HoudiniAdapter {
+  readonly id: string = "CPInfinite";
   protected override readonly loginUrl: string = `${HOST}/login`;
-  protected override readonly serversXmlUrl: string = SERVERS_XML_URL;
+
+  protected override async loadServers(
+    locale?: string,
+  ): Promise<Map<number, ServersXmlEntry>> {
+    return fetchServersXml(this.fetch, SERVERS_XML_URL, locale);
+  }
 
   protected override async resolveGameUrl(serverName: string): Promise<string> {
     const { port } = await this.findServer(serverName);

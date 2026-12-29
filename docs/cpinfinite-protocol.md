@@ -2,7 +2,7 @@
 
 Captured from `play.cpinfinite.com` (Ruffle 0.8.0, AS2 client) on 2026-11-27. All values below are synthetic. Raw captures with real credentials live in the gitignored `tmp/cpi-sniff/`.
 
-The server is Houdini, speaking SmartFoxServer classic XML plus `%xt%` packets over WebSocket. The protocol is the same as CPZero, so `CpinfiniteAdapter` extends `CpzeroAdapter`.
+The server is Houdini, speaking SmartFoxServer classic XML plus `%xt%` packets over WebSocket. The protocol is the same as CPZero, so `CpinfiniteAdapter` extends `HoudiniAdapter` (`src/adapters/houdini-adapter.ts`) like CPZero.
 
 ## Endpoints
 

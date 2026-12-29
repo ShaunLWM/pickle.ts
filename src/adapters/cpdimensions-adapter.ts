@@ -1,11 +1,11 @@
 import { ClientOperationError } from "../errors.js";
+import { HoudiniAdapter } from "./houdini-adapter.js";
+import type { GameSocket } from "./houdini-protocol.js";
 import {
-  CpzeroAdapter,
   fetchServersXmlText,
-  type GameSocket,
   parseServersXml,
   type ServersXmlEntry,
-} from "./cpzero-adapter.js";
+} from "./houdini-servers.js";
 import { TcpFrameSocket } from "./tcp-frame-socket.js";
 
 const SERVERS_XML_URL = "https://play.cpdimensions.com/servers.xml";
@@ -31,17 +31,16 @@ const FALLBACK_SERVERS: ReadonlyArray<[number, ServersXmlEntry]> = [
  * Hashing matches CPZero; the `rndK` key is a fixed per-server string containing
  * `&`, which arrives XML-escaped.
  */
-export class CpdimensionsAdapter extends CpzeroAdapter {
-  override readonly id: string = "CPDimensions";
+export class CpdimensionsAdapter extends HoudiniAdapter {
+  readonly id: string = "CPDimensions";
   protected override readonly loginUrl: string = FALLBACK_LOGIN_URL;
-  protected override readonly serversXmlUrl: string = SERVERS_XML_URL;
   protected override readonly joinLanguage: string = LOCALE;
 
   private serversXml?: Promise<string>;
 
   /** One request per adapter: servers.xml is normally a Cloudflare 403, so repeats only add latency. */
   private loadServersXml(): Promise<string> {
-    this.serversXml ??= fetchServersXmlText(this.fetch, this.serversXmlUrl);
+    this.serversXml ??= fetchServersXmlText(this.fetch, SERVERS_XML_URL);
     return this.serversXml;
   }
 

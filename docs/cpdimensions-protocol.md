@@ -2,7 +2,7 @@
 
 Captured from the CPDimensions desktop client (Electron, PepperFlash, AS2) on 2026-11-28 with `tcpdump` and a CDP HTTP recorder. All values below are synthetic. Raw captures with real credentials live in the gitignored `tmp/cpd-sniff/`.
 
-The server is Houdini, speaking SmartFoxServer classic XML plus `%xt%` packets. Unlike CPZero and CPInfinite, transport is **raw TCP**, not WebSocket: Flash talks to the servers directly. Frames are NUL-terminated in both directions, and TCP freely splits or merges them. Hashing and packet flow match CPZero, so `CpdimensionsAdapter` extends `CpzeroAdapter` and only swaps the socket (`TcpFrameSocket`) and server resolution.
+The server is Houdini, speaking SmartFoxServer classic XML plus `%xt%` packets. Unlike CPZero and CPInfinite, transport is **raw TCP**, not WebSocket: Flash talks to the servers directly. Frames are NUL-terminated in both directions, and TCP freely splits or merges them. Hashing and packet flow match CPZero, so `CpdimensionsAdapter` extends `HoudiniAdapter` and only swaps the socket (`TcpFrameSocket`) and server resolution.
 
 ## Endpoints
 
@@ -31,7 +31,7 @@ From `https://play.cpdimensions.com/servers.xml` (locale `pt`):
 ```
 
 - **The random key is a constant.** It was the same 32-character string in every capture, on both login and game servers, and it contains `&`.
-- **The key arrives XML-escaped.** Hashes must use the unescaped key. Hashing the raw `&amp;` form gives `%xt%e%-1%101%` (incorrect password). `parseRandomKey` in `cpzero-adapter.ts` unescapes the five XML entities.
+- **The key arrives XML-escaped.** Hashes must use the unescaped key. Hashing the raw `&amp;` form gives `%xt%e%-1%101%` (incorrect password). `parseRandomKey` in `houdini-protocol.ts` unescapes the five XML entities.
 
 ## Login server
 

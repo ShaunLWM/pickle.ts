@@ -2,6 +2,7 @@ import {
   type ConnectionProfileInput,
   resolveConnectionProfile,
 } from "../connection-profile.js";
+import { AntiquepenguinAdapter } from "./antiquepenguin-adapter.js";
 import type { BaseAdapter } from "./base-adapter.js";
 import { CpdimensionsAdapter } from "./cpdimensions-adapter.js";
 import { CpinfiniteAdapter } from "./cpinfinite-adapter.js";
@@ -13,6 +14,7 @@ import { NewcpAdapter } from "./newcp-adapter.js";
 import { PenguinoriginsAdapter } from "./penguinorigins-adapter.js";
 
 const ADAPTERS = {
+  AntiquePenguin: AntiquepenguinAdapter,
   CPPSlol: CppslolAdapter,
   CPJourney: CpjourneyAdapter,
   CPDimensions: CpdimensionsAdapter,

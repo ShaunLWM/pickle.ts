@@ -9,7 +9,7 @@ export type LoginOptions = {
   username: string;
   password: string;
   secret?: string;
-  /** Filter returned servers by locale (e.g. "en", "es", "fr", "pt"). CPZero, CPInfinite and CPDimensions only. */
+  /** Filter returned servers by locale (e.g. "en", "es", "fr", "pt"). CPZero, CPInfinite, CPDimensions and AntiquePenguin only. */
   language?: string;
 };
 
